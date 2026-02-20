@@ -1,0 +1,317 @@
+📘 RAPPORT TECHNIQUE — SEGMENTATION RETAIL
+1️⃣ INTRODUCTION
+
+L’objectif du projet est de mettre en œuvre un pipeline complet de Data Mining sur le dataset Online Retail afin de :
+
+Segmenter les clients via l’approche RFM
+
+Comparer des méthodes de clustering (K-Means / DBSCAN)
+
+Réduire la dimension via PCA
+
+Clusteriser les produits via NLP + Autoencodeur
+
+Interpréter les résultats d’un point de vue métier
+
+2️⃣ PIPELINE DATA MINING — CLIENTS
+🔹 2.1 Nettoyage des données
+
+Opérations réalisées :
+
+Suppression des CustomerID manquants
+
+Suppression des annulations (InvoiceNo commençant par "C")
+
+Suppression des prix ≤ 0
+
+Suppression des quantités négatives
+
+Création de la variable Revenue = Quantity × UnitPrice
+
+👉 Cela permet de passer d’une vision transactionnelle à une vision exploitable.
+
+🔹 2.2 Construction des variables RFM
+
+Pour chaque client :
+
+Recency (R) = nombre de jours depuis la dernière commande
+
+Frequency (F) = nombre de factures uniques
+
+Monetary (M) = chiffre d’affaires total
+
+🔹 2.3 Problème d’asymétrie
+
+La variable Monetary présente :
+
+Une forte asymétrie (skew positif)
+
+Une concentration sur quelques clients “whales”
+
+Solution appliquée :
+
+Transformation logarithmique log1p
+
+Standardisation via StandardScaler
+
+3️⃣ RÉDUCTION DE DIMENSION — PCA
+❓ Question 1
+
+Pourquoi une variable avec une variance immense écraserait-elle les autres si on ne standardise pas avant la PCA ?
+
+La PCA maximise la variance projetée sur les nouvelles composantes.
+
+Si une variable comme Monetary a :
+
+Une variance très élevée
+
+Des valeurs beaucoup plus grandes que les autres
+
+Alors :
+
+La première composante principale s’alignera presque exclusivement sur cette variable
+
+Les autres variables (ex : Frequency) auront un poids négligeable
+
+La PCA ne représentera plus la structure globale des données
+
+👉 Sans standardisation, la PCA devient dominée par l’échelle des variables.
+
+La standardisation garantit que chaque variable contribue équitablement.
+
+❓ Question 2
+
+Si le déterminant de la matrice de covariance est proche de zéro, qu’est-ce que cela indique ?
+
+Un déterminant proche de zéro signifie :
+
+Forte corrélation linéaire entre variables
+
+Redondance d’information
+
+Multicolinéarité
+
+Dans le contexte RFM :
+
+Frequency et Monetary sont souvent corrélées
+
+Un client qui achète souvent dépense plus
+
+Mathématiquement :
+
+La matrice devient presque singulière → une variable peut être exprimée comme combinaison linéaire d’une autre.
+
+👉 Cela justifie l’utilisation de la PCA pour réduire la redondance.
+
+4️⃣ CLUSTERING CLIENTS
+🔹 4.1 K-Means
+
+Méthode du coude utilisée pour déterminer K.
+
+Résultat observé :
+
+K = 4 retenu
+
+Silhouette Score = 0.337
+
+Interprétation :
+Score	Signification
+> 0.5	Très bon
+0.3 – 0.5	Acceptable
+< 0.2	Mauvais
+
+👉 0.337 indique une segmentation cohérente mais avec chevauchement naturel (typique du retail).
+
+🔹 4.2 DBSCAN
+
+Avantages :
+
+Détection automatique des outliers
+
+Identification des “whales”
+
+Pas besoin de fixer K
+
+Limite :
+
+Choix délicat du paramètre eps
+
+5️⃣ PERSONAS CLIENTS IDENTIFIÉS
+🟢 1. Champions (VIP)
+
+Recency faible
+
+Frequency élevée
+
+Monetary élevé
+
+🎯 Action :
+
+Programme fidélité premium
+
+Accès exclusif
+
+Offres personnalisées
+
+🔵 2. Loyal Customers
+
+Recency moyen
+
+Frequency stable
+
+Monetary modéré
+
+🎯 Action :
+
+Offres de cross-selling
+
+Programme de points
+
+🟡 3. Potential Customers
+
+Recency faible
+
+Frequency faible
+
+Monetary faible
+
+🎯 Action :
+
+Incitations à second achat
+
+🔴 4. At Risk Customers
+
+Recency élevé
+
+Monetary historiquement fort
+
+🎯 Action :
+
+Campagne de réactivation
+
+Email personnalisé
+
+Coupon exclusif
+
+⚫ 5. Whales (Outliers)
+
+Dépenses extrêmement élevées
+
+Profil atypique
+
+🎯 Action :
+
+Suivi individualisé
+
+6️⃣ CLUSTERING PRODUITS — NLP + AUTOENCODEUR
+🔹 6.1 Préparation texte
+
+Nettoyage
+
+Suppression stopwords
+
+TF-IDF (500 features)
+
+🔹 6.2 Autoencodeur
+
+Architecture :
+
+Input (500)
+→ Dense 128 (ReLU)
+→ Dense 64 (ReLU)
+→ Latent 32
+→ Décodage symétrique
+→ Sigmoid en sortie
+Loss : MSE
+
+Résultat :
+
+Loss finale ≈ 0.002
+
+Convergence stable
+
+Bonne reconstruction
+
+👉 Le modèle capture des relations sémantiques latentes.
+
+🔹 6.3 Clustering latent
+
+K-Means appliqué sur l’espace latent 32D.
+
+Résultat :
+
+Clusters produits cohérents
+
+Groupes sémantiques observables (ex : décoration, cuisine, papeterie)
+
+7️⃣ CODE DOCUMENTÉ (STRUCTURE)
+
+Exemple de fonctions utilisées :
+
+def clean_transactions(df):
+    """Remove cancellations and invalid transactions"""
+    ...
+
+def compute_rfm(df):
+    """Compute Recency, Frequency, Monetary metrics"""
+    ...
+
+def preprocess_rfm(rfm):
+    """Apply log transformation and scaling"""
+    ...
+
+def perform_kmeans(data, k):
+    """Apply KMeans clustering"""
+    ...
+
+
+Principes respectés :
+
+Noms en anglais
+
+Fonctions modulaires
+
+Séparation pipeline clients / produits
+
+Commentaires explicatifs
+
+8️⃣ VALIDATION STATISTIQUE VS UTILITÉ MÉTIER
+
+Un bon cluster mathématique :
+
+Peut avoir un bon Silhouette Score
+
+Peut être statistiquement cohérent
+
+Mais :
+
+👉 Il doit surtout être exploitable marketing.
+
+Exemple :
+
+Identifier un segment “At Risk” permet une action directe.
+
+Identifier des “Champions” permet d’optimiser la fidélisation.
+
+9️⃣ CONCLUSION
+
+Le projet démontre :
+
+Maîtrise du prétraitement
+
+Gestion de l’asymétrie
+
+Compréhension PCA
+
+Comparaison clustering centré vs densité
+
+Intégration Deep Learning
+
+Interprétation stratégique
+
+Le pipeline complet transforme :
+
+Transactions brutes
+→ Variables métier
+→ Représentation mathématique
+→ Segmentation stratégique exploitable
